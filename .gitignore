@@ -10,3 +10,4 @@ __pycache__/
 
 # Local backup files
 app_backup_v01.py
+contract_profile.json
