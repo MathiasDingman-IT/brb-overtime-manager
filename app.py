@@ -10,11 +10,12 @@ st.set_page_config(
     layout="wide"
 )
 
-# Permanent storage location
+# Local storage files
 DATA_FILE = Path(__file__).parent / "contract_profile.json"
+PRODUCTIONS_FILE = Path(__file__).parent / "productions.json"
 
 
-# Load saved contract information
+# Load contract information
 def load_contract():
     if DATA_FILE.exists():
         try:
@@ -22,7 +23,6 @@ def load_contract():
                 return json.load(file)
         except (json.JSONDecodeError, OSError):
             return {}
-
     return {}
 
 
@@ -32,8 +32,26 @@ def save_contract(profile):
         json.dump(profile, file, indent=4)
 
 
-# Load existing information
+# Load productions
+def load_productions():
+    if PRODUCTIONS_FILE.exists():
+        try:
+            with open(PRODUCTIONS_FILE, "r", encoding="utf-8") as file:
+                return json.load(file)
+        except (json.JSONDecodeError, OSError):
+            return []
+    return []
+
+
+# Save productions
+def save_productions(productions):
+    with open(PRODUCTIONS_FILE, "w", encoding="utf-8") as file:
+        json.dump(productions, file, indent=4)
+
+
+# Load saved information
 contract = load_contract()
+productions = load_productions()
 
 
 # Main heading
@@ -47,11 +65,11 @@ st.sidebar.title("Navigation")
 
 page = st.sidebar.radio(
     "Choose a section",
-    ["Dashboard", "My Contract"]
+    ["Dashboard", "My Contract", "Productions & Casting"]
 )
 
 
-# Dashboard
+# DASHBOARD
 if page == "Dashboard":
 
     st.header("My Overtime Overview")
@@ -68,7 +86,7 @@ if page == "Dashboard":
     st.write("Your personal BRB overtime management dashboard.")
 
 
-# My Contract
+# MY CONTRACT
 elif page == "My Contract":
 
     st.header("📄 My Contract")
@@ -119,5 +137,82 @@ elif page == "My Contract":
         except OSError as error:
             st.error(f"Could not save your profile: {error}")
 
+
+# PRODUCTIONS AND CASTING
+elif page == "Productions & Casting":
+
+    st.header("🎭 Productions & Casting")
+    st.write("Manage your productions and personal casting information.")
+
+    st.subheader("Add a Production")
+
+    with st.form("production_form"):
+
+        production_name = st.text_input(
+            "Production name",
+            value="The Nutcracker"
+        )
+
+        season = st.text_input(
+            "Season",
+            value="2026/27"
+        )
+
+        role = st.text_input(
+            "Your role",
+            placeholder="Enter your role"
+        )
+
+        casting_notes = st.text_area(
+            "Casting notes",
+            placeholder="Add any relevant casting information..."
+        )
+
+        submitted = st.form_submit_button("Save Production")
+
+        if submitted:
+
+            if production_name.strip() and role.strip():
+
+                new_production = {
+                    "production": production_name,
+                    "season": season,
+                    "role": role,
+                    "casting_notes": casting_notes
+                }
+
+                productions.append(new_production)
+
+                try:
+                    save_productions(productions)
+                    st.success("Production saved successfully.")
+                except OSError as error:
+                    productions.pop()
+                    st.error(f"Could not save production: {error}")
+
+            else:
+                st.warning("Please enter a production name and your role.")
+
+    st.divider()
+
+    st.subheader("My Saved Productions")
+
+    if productions:
+
+        for number, production in enumerate(productions, start=1):
+
+            with st.expander(
+                f"{production['production']} – {production['season']}"
+            ):
+
+                st.write(f"**Your role:** {production['role']}")
+                st.write(
+                    f"**Casting notes:** {production['casting_notes'] or 'None added'}"
+                )
+
+    else:
+        st.info("No productions have been added yet.")
+
+
 st.divider()
-st.caption("BRB Overtime Manager | Prototype Version 0.3")
+st.caption("BRB Overtime Manager | Prototype Version 0.4")
