@@ -12,3 +12,8 @@ __pycache__/
 app_backup_v01.py
 contract_profile.json
 productions.json
+
+# Weekly call sheets and extracted data
+call_sheets/
+call_sheets.json
+app_backup_*.py
