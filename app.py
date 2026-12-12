@@ -84,14 +84,17 @@ def extract_pdf_text(pdf_path):
                 page_words = []
 
                 for word in words:
-                    x0, y0, x1, y1, text = word[:5]
+                    x0, y0, x1, y1, text, block_no, line_no, word_no = word[:8]
 
                     page_words.append({
                         "x": round(x0, 1),
                         "y": round(y0, 1),
                         "x_end": round(x1, 1),
                         "y_end": round(y1, 1),
-                        "text": text
+                        "text": text,
+                        "block": block_no,
+                        "line": line_no,
+                        "word_number": word_no
                     })
 
                 extracted_pages.append({
@@ -125,16 +128,73 @@ def find_dancer_names(extracted_pages, surname):
             if not isinstance(word, dict):
                 continue
 
-            if word.get("text", "").lower() == surname.lower():
+            if (
+                word.get("text", "").lower() == surname.lower()
+                and word.get("block") is not None
+            ):
 
                 matches.append({
                     "page": page_number,
                     "name": word["text"],
                     "x": word["x"],
-                    "y": word["y"]
+                    "y": word["y"],
+                    "block": word.get("block"),
+                    "line": word.get("line"),
+                    "word_number": word.get("word_number")
                 })
 
     return matches
+
+def find_words_on_same_line(extracted_pages, match):
+    
+    if match.get("block") is None or match.get("line") is None:
+        return []
+
+    matching_words = []
+
+    target_page = match["page"]
+
+    target_block = match["block"]
+
+    target_line = match["line"]
+
+    for page in extracted_pages:
+
+        if page.get("page") != target_page:
+            continue
+
+        for word in page.get("words", []):
+
+            if (
+                word.get("block") == target_block
+                and word.get("line") == target_line
+            ):
+
+                matching_words.append(word)
+
+    return matching_words
+
+def find_words_in_same_block(extracted_pages, match):
+
+    if match.get("block") is None:
+        return []
+
+    matching_words = []
+
+    target_page = match["page"]
+    target_block = match["block"]
+
+    for page in extracted_pages:
+
+        if page.get("page") != target_page:
+            continue
+
+        for word in page.get("words", []):
+
+            if word.get("block") == target_block:
+                matching_words.append(word)
+
+    return matching_words
 
 def save_uploaded_pdf(uploaded_file, week, call_sheets):
     CALL_SHEETS_DIR.mkdir(exist_ok=True)
@@ -369,10 +429,12 @@ elif page == "Weekly Call Sheets":
 
     st.header("Weekly Call Sheets")
     # --------------------------------------------------
-    # TEST DANCER NAME DETECTION
+    # IDENTIFIED CALL SHEET ENTRIES
     # --------------------------------------------------
 
     if call_sheets:
+
+        st.subheader("Identified Entries")
 
         for sheet in call_sheets:
 
@@ -380,9 +442,22 @@ elif page == "Weekly Call Sheets":
 
             matches = find_dancer_names(extracted_pages, "Dingman")
 
-            if matches:
-                st.write("Dancer name matches found:")
-                st.json(matches)
+            for match in matches:
+
+                full_block = find_words_in_same_block(
+                    extracted_pages,
+                    match
+                )
+
+                block_text = " ".join(
+                    word.get("text", "")
+                    for word in full_block
+                )
+
+                st.write(f"PDF page {match['page']}")
+                st.write(block_text)
+                st.divider()
+
                 
     st.write(
         "Upload and manage your weekly BRB call sheets. "
